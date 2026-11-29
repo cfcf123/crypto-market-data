@@ -1,7 +1,7 @@
-request_id=manual-report-20261129-0051-kst
-requested_at_utc=2026-11-28T16:51:00Z
+request_id=manual-report-20261129-1233-jst
+requested_at_utc=2026-11-29T04:33:00Z
 trigger=user-explicit-strict-report
-execution_id=strict-report-20261129-0051-kst
+execution_id=strict-report-20261129-1233-jst
 collection_policy=push-only-fresh-run-no-reuse
 closed_candles_only=true
 price_authority=BTCUSDT_ETHUSDT_BINANCE_SPOT;NVDAUSDT_BINANCE_USDM_PREFERRED_OKX_OR_BYBIT_USDT_PERPETUAL_FALLBACK
