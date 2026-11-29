@@ -1,7 +1,8 @@
-request_id=manual-report-20261129-1233-jst
-requested_at_utc=2026-11-29T04:33:00Z
+request_id=manual-report-20261129-132044-cst
+requested_at_local=2026-11-29T21:20:44+08:00
+requested_at_utc=2026-11-29T13:20:44Z
 trigger=user-explicit-strict-report
-execution_id=strict-report-20261129-1233-jst
+execution_id=strict-report-20261129-132044-cst
 collection_policy=push-only-fresh-run-no-reuse
 closed_candles_only=true
 price_authority=BTCUSDT_ETHUSDT_BINANCE_SPOT;NVDAUSDT_BINANCE_USDM_PREFERRED_OKX_OR_BYBIT_USDT_PERPETUAL_FALLBACK
@@ -15,4 +16,4 @@ wyckoff=sequence_v2
 news=last_7_days
 cross_asset_linkage=synchronized_1h_returns_pearson_24h_72h_168h_nvda_vs_btc_eth_no_imputation
 nvda_market_session=perpetual_24_7_distinguish_us_equity_regular_session_clock_and_weekend;do_not_treat_perpetual_as_nvda_spot
-email=not_requested
+email=send_full_report_to_cao2026feng@outlook.com
