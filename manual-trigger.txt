@@ -1,8 +1,8 @@
-request_id=manual-report-20261129-132044-cst
-requested_at_local=2026-11-29T21:20:44+08:00
-requested_at_utc=2026-11-29T13:20:44Z
+request_id=manual-report-20261130-0833-sgt
+requested_at_local=2026-11-30T08:33:00+08:00
+requested_at_utc=2026-11-30T00:33:00Z
 trigger=user-explicit-strict-report
-execution_id=strict-report-20261129-132044-cst
+execution_id=strict-report-20261130-0833-sgt
 collection_policy=push-only-fresh-run-no-reuse
 closed_candles_only=true
 price_authority=BTCUSDT_ETHUSDT_BINANCE_SPOT;NVDAUSDT_BINANCE_USDM_PREFERRED_OKX_OR_BYBIT_USDT_PERPETUAL_FALLBACK
