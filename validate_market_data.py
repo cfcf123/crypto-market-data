@@ -20,6 +20,7 @@ INTERVAL_MS = {"1m":60000,"5m":300000,"15m":900000,"1h":3600000,
 def assess_candle_continuity(candles, interval_ms, max_examples=10):
     """Report missing/irregular candle intervals without rejecting the snapshot."""
     gaps = []
+    gap_count = 0
     irregular = 0
     missing_total = 0
     for previous, current in zip(candles, candles[1:]):
@@ -28,6 +29,7 @@ def assess_candle_continuity(candles, interval_ms, max_examples=10):
         delta = current_open - previous_open
         if delta == interval_ms:
             continue
+        gap_count += 1
         if delta > interval_ms and delta % interval_ms == 0:
             missing = delta // interval_ms - 1
             missing_total += missing
@@ -39,9 +41,9 @@ def assess_candle_continuity(candles, interval_ms, max_examples=10):
                          "next_open_time": current_open,
                          "delta_ms": delta,
                          "missing_intervals": missing})
-    return {"status": "gaps_detected" if gaps else "complete",
+    return {"status": "gaps_detected" if gap_count else "complete",
             "expected_interval_ms": interval_ms,
-            "gap_count": sum(1 for x in gaps) if len(gaps) < max_examples else None,
+            "gap_count": gap_count,
             "missing_candle_count": missing_total,
             "irregular_interval_count": irregular,
             "examples": gaps}
