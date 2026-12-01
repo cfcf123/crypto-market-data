@@ -290,3 +290,42 @@ class NvdaCrossAssetTests(unittest.TestCase):
             baseline["weights_pct"]["short"]
         )
         self.assertEqual(rebound["direction_model"], "balanced_categories_v1")
+
+
+    def test_zone_rr_uses_worst_fill_and_blocks_sub_one_r_priority(self):
+        from decision_engine import _risk_reward
+        rr = _risk_reward(1620, 1575, 1690, 1740, [1605, 1635], "long")
+        self.assertLess(rr["tp1_r_min"], 1.0)
+        self.assertFalse(rr["priority_eligible"])
+        good = _risk_reward(1610, 1575, 1690, 1740, [1605, 1610], "long")
+        self.assertGreaterEqual(good["tp1_r_min"], 1.0)
+        self.assertTrue(good["priority_eligible"])
+
+    def test_range_detector_requires_two_separated_tests_each_side(self):
+        from decision_engine import _detect_range_regime
+        candles=[]
+        for i in range(64):
+            phase=i%16
+            if phase in (0,1,2):
+                low,high=90.0,94.0
+            elif phase in (8,9,10):
+                low,high=106.0,110.0
+            else:
+                low,high=96.0,104.0
+            candles.append({"open":100.0,"high":high,"low":low,"close":100.0,"volume":10.0})
+        item={"timeframes":{"4h":{"source_status":"ok","candles":candles}}}
+        result=_detect_range_regime(item, 2.0)
+        self.assertTrue(result["confirmed"])
+        self.assertEqual(result["regime"],"range")
+        sparse={"timeframes":{"4h":{"source_status":"ok","candles":[
+            {"open":100,"high":110 if i==5 else 104,"low":90 if i==30 else 96,"close":100}
+            for i in range(64)]}}}
+        self.assertFalse(_detect_range_regime(sparse,2.0)["confirmed"])
+
+    def test_single_point_open_interest_is_never_directional(self):
+        item=make_item("bull")
+        base=analyze_symbol(item)
+        item["futures_context"]={"open_interest":{"value":123456,"unit":"USD"}}
+        result=analyze_symbol(item)
+        self.assertEqual(result["derivatives_adjustment"],0.0)
+        self.assertEqual(result["evidence_score"],base["evidence_score"])
