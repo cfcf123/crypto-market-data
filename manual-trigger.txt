@@ -1,7 +1,7 @@
-request_id=improve-20261201150000000
-requested_at_local=2026-12-01T15:00:00+08:00
-trigger=user-explicit-improvement-validation
-execution_id=improve-20261201150000000
+request_id=manual-20261201172028
+requested_at_local=2026-12-01T17:20:28+08:00
+trigger=user-explicit-manual-run
+execution_id=manual-20261201172028
 collection_policy=push-only-fresh-run-no-reuse
 closed_candles_only=true
 symbols=BTCUSDT,ETHUSDT,NVDAUSDT
