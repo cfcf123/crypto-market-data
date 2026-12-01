@@ -208,6 +208,15 @@ class DecisionEngineTests(unittest.TestCase):
             result["strategy_weights_pct"]["right_breakdown_short"]
         )
 
+    def test_strategy_weights_reconcile_with_directional_buckets(self):
+        for direction in ("bull", "bear"):
+            result = analyze_symbol(make_item(direction))
+            strategy = result["strategy_weights_pct"]
+            directional = result["weights_pct"]
+            self.assertAlmostEqual(strategy["left_pullback_long"] + strategy["right_breakout_long"], directional["long"], places=1)
+            self.assertAlmostEqual(strategy["left_rebound_short"] + strategy["right_breakdown_short"], directional["short"], places=1)
+            self.assertAlmostEqual(strategy["no_trade"], directional["neutral"], places=1)
+            self.assertAlmostEqual(sum(strategy.values()), 100.0, places=1)
     def test_missing_left_structure_gets_zero_left_strategy_weight(self):
         item = make_item("bear")
         item["timeframes"]["4h"]["indicators"] = dict(item["timeframes"]["4h"]["indicators"])
