@@ -390,14 +390,11 @@ def _levels(item):
 
 
 def _strategy_opportunity_weights(levels, directional_weights, final_score, available_weight, conflict):
-    """Allocate each directional bucket only to strategies of the same direction."""
+    """Split directional buckets among same-direction strategies; leftovers become no_trade."""
     def clamp_score(value):
-        try:
-            return round(max(0.0, min(100.0, float(value))), 2)
-        except (TypeError, ValueError):
-            return 0.0
-    pullback = levels.get("pullback_long", {})
-    rebound = levels.get("rebound_short", {})
+        try: return round(max(0.0, min(100.0, float(value))), 2)
+        except (TypeError, ValueError): return 0.0
+    pullback, rebound = levels.get("pullback_long", {}), levels.get("rebound_short", {})
     scores = {
         "left_pullback_long": clamp_score(pullback.get("setup_score", 0)) if pullback.get("status") == "conditional" else 0.0,
         "right_breakout_long": clamp_score(50.0 + 35.0 * final_score) if levels.get("status") == "conditional" else 0.0,
@@ -406,16 +403,18 @@ def _strategy_opportunity_weights(levels, directional_weights, final_score, avai
     }
     def split_bucket(bucket_pct, keys):
         eligible = [key for key in keys if scores[key] > 0]
-        if not eligible or bucket_pct <= 0:
-            return {key: 0.0 for key in keys}
+        result = {key: 0.0 for key in keys}
+        if not eligible or bucket_pct <= 0: return result
         total_score = sum(scores[key] for key in eligible)
-        return {key: (bucket_pct * scores[key] / total_score if key in eligible else 0.0) for key in keys}
+        for key in eligible: result[key] = round(bucket_pct * scores[key] / total_score, 1)
+        # Keep each side's rounded strategy sum exactly equal to its direction bucket.
+        remainder = round(bucket_pct - sum(result.values()), 1)
+        result[max(eligible, key=lambda key: scores[key])] = round(result[max(eligible, key=lambda key: scores[key])] + remainder, 1)
+        return result
     long_split = split_bucket(directional_weights["long"], ("left_pullback_long", "right_breakout_long"))
     short_split = split_bucket(directional_weights["short"], ("left_rebound_short", "right_breakdown_short"))
-    weights = {**long_split, **short_split, "no_trade": float(directional_weights["neutral"])}
-    weights = {key: round(value, 1) for key, value in weights.items()}
     unallocated = max(0.0, directional_weights["long"] - sum(long_split.values())) + max(0.0, directional_weights["short"] - sum(short_split.values()))
-    weights["no_trade"] = round(weights["no_trade"] + unallocated, 1)
+    weights = {**long_split, **short_split, "no_trade": round(directional_weights["neutral"] + unallocated, 1)}
     weights["no_trade"] = round(100.0 - sum(value for key, value in weights.items() if key != "no_trade"), 1)
     return scores, weights
 
