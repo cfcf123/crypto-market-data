@@ -1,7 +1,7 @@
-request_id=manual-20261201172028
-requested_at_local=2026-12-01T17:20:28+08:00
+request_id=manual-20261201210000
+requested_at_local=2026-12-01T21:00:00+08:00
 trigger=user-explicit-manual-run
-execution_id=manual-20261201172028
+execution_id=manual-20261201210000
 collection_policy=push-only-fresh-run-no-reuse
 closed_candles_only=true
 symbols=BTCUSDT,ETHUSDT,NVDAUSDT
