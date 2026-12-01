@@ -1,8 +1,8 @@
-request_id=direction-strategy-fix-20261201063842757
-requested_at_local=2026-12-01T06:38:42.757Z
-requested_at_utc=2026-12-01T06:38:42.757Z
+request_id=strict-20261201064207627
+requested_at_local=2026-12-01T06:42:07.627Z
+requested_at_utc=2026-12-01T06:42:07.627Z
 trigger=user-explicit-strict-report
-execution_id=direction-strategy-fix-20261201063842757
+execution_id=strict-20261201064207627
 collection_policy=push-only-fresh-run-no-reuse
 closed_candles_only=true
 price_authority=BTCUSDT_ETHUSDT_BINANCE_SPOT;NVDAUSDT_BINANCE_USDM_PREFERRED_OKX_OR_BYBIT_USDT_PERPETUAL_FALLBACK
