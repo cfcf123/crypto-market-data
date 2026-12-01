@@ -1,7 +1,7 @@
 import unittest
 from datetime import datetime, timezone, timedelta
 import calendar
-from validate_market_data import validate
+from validate_market_data import validate, assess_candle_continuity
 
 def higher_bars(tf):
     rows = []
@@ -184,4 +184,32 @@ class MarketDataValidationTests(unittest.TestCase):
     def test_incomplete_higher_timeframe_period_fails(self):
         d=sample(); d["symbols"]["BTCUSDT"]["higher_timeframes"]["1w"]["candles"][0]["source_days"]=6
         with self.assertRaises(ValueError): validate(d, datetime(2026,11,18,7,1,tzinfo=timezone.utc))
+
+    def test_candle_continuity_is_reported_without_rejecting_snapshot(self):
+        d=sample()
+        candles=d["symbols"]["BTCUSDT"]["timeframes"]["1h"]["candles"]
+        del candles[150]
+        out=validate(d, datetime(2026,11,18,7,1,tzinfo=timezone.utc))
+        quality=out["symbols"]["BTCUSDT"]["timeframes"]["1h"]["continuity"]
+        self.assertEqual(quality["status"], "gaps_detected")
+        self.assertEqual(quality["gap_count"], 1)
+        self.assertEqual(quality["missing_candle_count"], 1)
+        self.assertEqual(out["overall"], "warning")
+        self.assertEqual(out["warnings"][0]["type"], "candle_continuity")
+
+    def test_contiguous_candle_series_has_no_continuity_warning(self):
+        d=sample()
+        out=validate(d, datetime(2026,11,18,7,1,tzinfo=timezone.utc))
+        quality=out["symbols"]["BTCUSDT"]["timeframes"]["1h"]["continuity"]
+        self.assertEqual(quality["status"], "complete")
+        self.assertEqual(quality["gap_count"], 0)
+        self.assertEqual(out["overall"], "ok")
+
+    def test_continuity_diagnostic_caps_examples_but_counts_all_gaps(self):
+        candles=[{"open_time":i*120000} for i in range(5)]
+        result=assess_candle_continuity(candles, 60000, max_examples=2)
+        self.assertEqual(result["gap_count"], 4)
+        self.assertEqual(result["missing_candle_count"], 4)
+        self.assertEqual(len(result["examples"]), 2)
+
 if __name__ == "__main__": unittest.main()
