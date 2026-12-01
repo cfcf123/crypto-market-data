@@ -188,8 +188,7 @@ class MarketDataValidationTests(unittest.TestCase):
     def test_candle_continuity_is_reported_without_rejecting_snapshot(self):
         d=sample()
         candles=d["symbols"]["BTCUSDT"]["timeframes"]["1h"]["candles"]
-        candles[150]["open_time"] += 3600000
-        candles[150]["close_time"] += 3600000
+        del candles[150]
         out=validate(d, datetime(2026,11,18,7,1,tzinfo=timezone.utc))
         quality=out["symbols"]["BTCUSDT"]["timeframes"]["1h"]["continuity"]
         self.assertEqual(quality["status"], "gaps_detected")
