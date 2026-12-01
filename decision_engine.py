@@ -54,19 +54,75 @@ def _realtime_basis_check(spot_block, max_skew_seconds=30, threshold_pct=0.5):
     return {"status":"verified" if allowed else "mismatch","execution_allowed":allowed,"reason":None if allowed else "Same-time live exchange price difference exceeds threshold","max_difference_pct":round(maximum,5),"comparisons":comparisons,"threshold_pct":threshold_pct,"max_timestamp_skew_seconds":max_skew_seconds}
 
 
-def _risk_reward(entry, stop, tp1, tp2):
-    """Return approximate R multiples; zones use their midpoint as entry reference."""
-    risk = abs(float(entry) - float(stop))
+def _risk_reward(entry, stop, tp1, tp2, entry_zone=None, side=None):
+    """Calculate R at a point and conservative/worst-fill R across an entry zone."""
+    entry, stop, tp1, tp2 = map(float, (entry, stop, tp1, tp2))
+    risk = abs(entry - stop)
     if not _finite(risk) or risk <= 0:
         return {"status": "unavailable", "reason": "entry and stop must define positive risk"}
-    return {
-        "status": "calculated",
-        "entry_reference": round(float(entry), 8),
-        "risk_per_unit": round(risk, 8),
-        "tp1_r": round(abs(float(tp1) - float(entry)) / risk, 3),
-        "tp2_r": round(abs(float(tp2) - float(entry)) / risk, 3),
-        "note": "conditional estimate; zone entries use zone midpoint; actual R depends on fill price and fees"
-    }
+    result = {"status": "calculated", "entry_reference": round(entry, 8),
+              "risk_per_unit": round(risk, 8),
+              "tp1_r": round(abs(tp1-entry)/risk, 3),
+              "tp2_r": round(abs(tp2-entry)/risk, 3),
+              "note": "point estimate; actual R depends on fill price, fees and slippage"}
+    if entry_zone and len(entry_zone) == 2:
+        lo, hi = sorted(map(float, entry_zone))
+        def r_at(fill, target):
+            unit_risk = abs(fill-stop)
+            return abs(target-fill)/unit_risk if unit_risk > 0 else 0.0
+        vals1 = [r_at(fill, tp1) for fill in (lo, hi)]
+        vals2 = [r_at(fill, tp2) for fill in (lo, hi)]
+        result.update({"entry_zone": [round(lo, 8), round(hi, 8)],
+                       "tp1_r_min": round(min(vals1), 3), "tp1_r_max": round(max(vals1), 3),
+                       "tp2_r_min": round(min(vals2), 3), "tp2_r_max": round(max(vals2), 3),
+                       "priority_eligible": min(vals1) >= 1.0,
+                       "priority_rule": "entire entry zone must provide TP1 >= 1.0R; otherwise not a priority setup"})
+    return result
+
+
+def _detect_range_regime(item, atr):
+    """Conservative 4h range detector: two separated tests of both boundaries."""
+    block = item.get("timeframes", {}).get("4h", {})
+    candles = block.get("candles", []) if block.get("source_status") == "ok" else []
+    if len(candles) < 40 or not _finite(atr) or atr <= 0:
+        return {"regime": "undetermined", "confirmed": False,
+                "reason": "4h history/ATR insufficient for range validation"}
+    window = candles[-60:]
+    high = max(float(x["high"]) for x in window)
+    low = min(float(x["low"]) for x in window)
+    width = high-low
+    if width < 4*atr or width > 18*atr:
+        return {"regime": "trend_or_transition", "confirmed": False,
+                "reason": "range width outside conservative 4-18 ATR filter"}
+    if abs(float(window[-1]["close"])-float(window[0]["close"])) > .35*width:
+        return {"regime": "trend_or_transition", "confirmed": False,
+                "reason": "net close displacement too large for a stable range"}
+    def separated_tests(kind):
+        tests=[]
+        for i,row in enumerate(window):
+            value=float(row["low"] if kind=="support" else row["high"])
+            hit = value <= low+.45*atr if kind=="support" else value >= high-.45*atr
+            if not hit or (tests and i-tests[-1] < 4):
+                continue
+            if tests:
+                between=window[tests[-1]+1:i]
+                recovered=(max(float(x["high"]) for x in between) >= low+atr if kind=="support"
+                           else min(float(x["low"]) for x in between) <= high-atr)
+                if not recovered:
+                    continue
+            tests.append(i)
+        return tests
+    support_tests=separated_tests("support")
+    resistance_tests=separated_tests("resistance")
+    confirmed=len(support_tests)>=2 and len(resistance_tests)>=2
+    return {"regime": "range" if confirmed else "trend_or_transition",
+            "confirmed": confirmed, "timeframe": "4h", "lookback_candles": len(window),
+            "range_low": round(low, 8), "range_high": round(high, 8),
+            "width_atr": round(width/atr, 3),
+            "support_test_indices": support_tests, "resistance_test_indices": resistance_tests,
+            "reason": "at least two separated tests of both boundaries" if confirmed
+                      else "requires at least two separated tests of each boundary"}
+
 
 
 def _timeframe_evidence(candles, metric):
@@ -298,7 +354,9 @@ def _left_side_setup(side, spot, atr, swing_high, swing_low, ema20, ema50, item)
     quality=round(.45*trend_score+.40*proximity+(10 if aligned else 0))
     return {"status":"conditional","entry_zone":[round(lo,8),round(hi,8)],"stop_loss":round(stop,8),
             "take_profit_1":round(tp1,8),"take_profit_2":round(tp2,8),
-            "risk_reward":_risk_reward((lo+hi)/2,stop,tp1,tp2),"setup_score":quality,
+            "risk_reward":_risk_reward((lo+hi)/2,stop,tp1,tp2,[lo,hi],"short" if short else "long"),
+            "priority_eligible":_risk_reward((lo+hi)/2,stop,tp1,tp2,[lo,hi],"short" if short else "long").get("priority_eligible", True),
+            "setup_score":quality,
             "quality_grade":"A" if quality>=75 else "B" if quality>=60 else "C",
             "structure_basis":("近端前高/摆动高点结构压力" if short else "近端前低/摆动低点结构支撑")+"；EMA20/EMA50仅参与评分",
             "condition":("反弹进入结构压力区后，等待已收盘1h K线受阻/转弱确认" if short else "回踩进入结构支撑区后，等待已收盘1h K线止跌/转强确认")+"；评分低于60仅观察、不建议挂单；未触发不追单"}
@@ -338,6 +396,11 @@ def _levels(item):
         swing_high = float(swing_high_raw)
         swing_low = float(swing_low_raw)
         level_basis = "closed " + source_tf + " candles; native candle-source scale; no stale-close basis scaling"
+    range_context = _detect_range_regime(item, atr) if metric is not None else {"regime":"undetermined","confirmed":False,"reason":"ATR/candles unavailable"}
+    if range_context.get("confirmed"):
+        swing_high = float(range_context["range_high"])
+        swing_low = float(range_context["range_low"])
+        level_basis += "; validated 4h range boundaries (>=2 independent tests per side)"
     long_trigger = max(float(spot), float(swing_high)) + 0.10 * atr
     short_trigger = min(float(spot), float(swing_low)) - 0.10 * atr
     retest_long = {"status":"unavailable","reason":"缺少有效结构支撑/ATR数据"}
@@ -363,6 +426,7 @@ def _levels(item):
         "reference_source": spot_block.get("source", "unknown"),
         "source_timeframe": source_tf,
         "basis": level_basis,
+        "market_regime": range_context,
         "atr14": round(atr, 8),
         "source_exchange": item.get("timeframes", {}).get(source_tf, {}).get("exchange") if source_tf != "spot_estimate" else None,
         "source_last_close": round(candle_close, 8) if metric is not None else None,
@@ -396,9 +460,9 @@ def _strategy_opportunity_weights(levels, directional_weights, final_score, avai
         except (TypeError, ValueError): return 0.0
     pullback, rebound = levels.get("pullback_long", {}), levels.get("rebound_short", {})
     scores = {
-        "left_pullback_long": clamp_score(pullback.get("setup_score", 0)) if pullback.get("status") == "conditional" else 0.0,
+        "left_pullback_long": clamp_score(pullback.get("setup_score", 0)) if pullback.get("status") == "conditional" and pullback.get("priority_eligible", True) else 0.0,
         "right_breakout_long": clamp_score(50.0 + 35.0 * final_score) if levels.get("status") == "conditional" else 0.0,
-        "left_rebound_short": clamp_score(rebound.get("setup_score", 0)) if rebound.get("status") == "conditional" else 0.0,
+        "left_rebound_short": clamp_score(rebound.get("setup_score", 0)) if rebound.get("status") == "conditional" and rebound.get("priority_eligible", True) else 0.0,
         "right_breakdown_short": clamp_score(50.0 - 35.0 * final_score) if levels.get("status") == "conditional" else 0.0,
     }
     def split_bucket(bucket_pct, keys):
@@ -503,6 +567,10 @@ def analyze_symbol(item):
         },
         "evidence_score": round(final_score, 4),
         "direction_model": "balanced_categories_v1",
+        "market_regime_model": "validated_range_or_trend_transition_v1",
+        "range_mode_note": ("已确认箱体：允许按边缘支撑/阻力评估均值回归，但仍须等待收盘K线拒绝/反包确认；箱体中部不追单。"
+                            if levels.get("market_regime", {}).get("confirmed") else
+                            "未确认箱体：沿用多周期趋势/结构策略，不强行套用均值回归。"),
         "category_scores": {k: (round(v, 4) if v is not None else None) for k, v in category_scores.items()},
         "category_weights": {"trend": 25, "rebound_strength": 25, "price_structure": 20, "derivatives": 15, "market_context": 15},
         "category_coverage_pct": round(category_coverage * 100, 1),
