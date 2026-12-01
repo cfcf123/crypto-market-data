@@ -13,6 +13,39 @@ MAX_DATA_AGE_SECONDS = 600
 MAX_SPOT_AGE = MAX_DATA_AGE_SECONDS
 MAX_CONTEXT_RETRIEVAL_AGE = MAX_DATA_AGE_SECONDS
 
+
+INTERVAL_MS = {"1m":60000,"5m":300000,"15m":900000,"1h":3600000,
+                "4h":14400000,"12h":43200000,"1d":86400000}
+
+def assess_candle_continuity(candles, interval_ms, max_examples=10):
+    """Report missing/irregular candle intervals without rejecting the snapshot."""
+    gaps = []
+    irregular = 0
+    missing_total = 0
+    for previous, current in zip(candles, candles[1:]):
+        previous_open = int(previous["open_time"])
+        current_open = int(current["open_time"])
+        delta = current_open - previous_open
+        if delta == interval_ms:
+            continue
+        if delta > interval_ms and delta % interval_ms == 0:
+            missing = delta // interval_ms - 1
+            missing_total += missing
+        else:
+            missing = None
+            irregular += 1
+        if len(gaps) < max_examples:
+            gaps.append({"previous_open_time": previous_open,
+                         "next_open_time": current_open,
+                         "delta_ms": delta,
+                         "missing_intervals": missing})
+    return {"status": "gaps_detected" if gaps else "complete",
+            "expected_interval_ms": interval_ms,
+            "gap_count": sum(1 for x in gaps) if len(gaps) < max_examples else None,
+            "missing_candle_count": missing_total,
+            "irregular_interval_count": irregular,
+            "examples": gaps}
+
 def parse_dt(value):
     return datetime.fromisoformat(value.replace("Z", "+00:00"))
 
@@ -35,7 +68,7 @@ def validate(data, now=None):
               "collection_started_at": started_value,
               "collection_completed_at": data.get("collection_completed_at", data["generated_at"]),
               "collection_duration_seconds": round(duration_seconds, 2) if duration_seconds is not None else None,
-              "symbols": {}, "overall": "ok"}
+              "symbols": {}, "overall": "ok", "warnings": []}
     for symbol in SYMBOLS:
         item = data.get("symbols", {}).get(symbol)
         if not isinstance(item, dict):
@@ -105,6 +138,7 @@ def validate(data, now=None):
 
         tfs = item.get("timeframes", {})
         usable = {}
+        symbol_warnings = []
         for tf in REQUIRED_TFS:
             entry = tfs.get(tf, {})
             candles = entry.get("candles", [])
@@ -134,6 +168,14 @@ def validate(data, now=None):
                         raise ValueError(f"{symbol}/{tf}: non-finite candle field")
                     if volume < 0 or h < max(o,close,l) or l > min(o,close,h):
                         raise ValueError(f"{symbol}/{tf}: invalid OHLCV relationship")
+            continuity = (assess_candle_continuity(candles, INTERVAL_MS[tf])
+                          if good else {"status":"unavailable","expected_interval_ms":INTERVAL_MS[tf],
+                                       "gap_count":0,"missing_candle_count":0,
+                                       "irregular_interval_count":0,"examples":[]})
+            if good and continuity["status"] != "complete":
+                symbol_warnings.append({"timeframe":tf,"type":"candle_continuity",
+                                        "missing_candle_count":continuity["missing_candle_count"],
+                                        "irregular_interval_count":continuity["irregular_interval_count"]})
             latest_close = candles[-1].get("close_time") if candles else None
             latest_age = round(now.timestamp() - float(latest_close) / 1000) if good and latest_close is not None else None
             usable[tf] = {"ok": bool(good), "status": "fresh" if good else "unavailable",
@@ -143,7 +185,8 @@ def validate(data, now=None):
                           "retrieved_at": retrieval_value,
                           "retrieval_age_seconds": round(retrieval_age) if retrieval_age is not None else None,
                           "max_retrieval_age_seconds": MAX_DATA_AGE_SECONDS,
-                          "retrieval_freshness": "fresh" if good and retrieval_age is not None else "unavailable"}
+                          "retrieval_freshness": "fresh" if good and retrieval_age is not None else "unavailable",
+                          "continuity": continuity}
         count = sum(1 for v in usable.values() if v["ok"])
         if count < 3:
             raise ValueError(f"{symbol}: only {count} usable timeframes")
@@ -219,10 +262,13 @@ def validate(data, now=None):
                                "retrieval_age_seconds": round(retrieval_age) if retrieval_age is not None else None,
                                "max_retrieval_age_seconds": MAX_CONTEXT_RETRIEVAL_AGE,
                                "freshness": "fresh" if available and retrieval_age is not None else ("timestamp_missing" if available else "unavailable")}
+        report["warnings"].extend([{"symbol":symbol,**warning} for warning in symbol_warnings])
         report["symbols"][symbol] = {
             "spot": {"price": price, "source": spot.get("source"), "authority": authority or "NON_BINANCE_FALLBACK", "status": spot.get("source_status"), "freshness": spot_freshness, "cross_exchange_basis": cross_basis if price is not None else {"status":"unverified","execution_allowed":False,"comparisons":[]}},
             "timeframes": usable, "usable_timeframes": count, "higher_timeframes": higher_report, "derivatives": metrics
         }
+    if report["warnings"]:
+        report["overall"] = "warning"
     return report
 
 def main():
