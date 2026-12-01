@@ -389,43 +389,35 @@ def _levels(item):
     }
 
 
-def _strategy_opportunity_weights(levels, final_score, available_weight, conflict):
-    """Allocate relative opportunity emphasis across four setups plus no-trade.
-
-    These are comparative evidence weights, not win probabilities. Right-side
-    scores measure directional/setup quality before the required close-confirmation;
-    they do not imply that a trigger has fired.
-    """
+def _strategy_opportunity_weights(levels, directional_weights, final_score, available_weight, conflict):
+    """Allocate each directional bucket only to strategies of the same direction."""
     def clamp_score(value):
-        return round(max(0.0, min(100.0, float(value))), 2)
-
+        try:
+            return round(max(0.0, min(100.0, float(value))), 2)
+        except (TypeError, ValueError):
+            return 0.0
     pullback = levels.get("pullback_long", {})
     rebound = levels.get("rebound_short", {})
     scores = {
-        "left_pullback_long": clamp_score(
-            pullback.get("setup_score", 0) + 12.0 * final_score
-        ) if pullback.get("status") == "conditional" else 0.0,
-        "right_breakout_long": clamp_score(50.0 + 35.0 * final_score),
-        "left_rebound_short": clamp_score(
-            rebound.get("setup_score", 0) - 12.0 * final_score
-        ) if rebound.get("status") == "conditional" else 0.0,
-        "right_breakdown_short": clamp_score(50.0 - 35.0 * final_score),
+        "left_pullback_long": clamp_score(pullback.get("setup_score", 0)) if pullback.get("status") == "conditional" else 0.0,
+        "right_breakout_long": clamp_score(50.0 + 35.0 * final_score) if levels.get("status") == "conditional" else 0.0,
+        "left_rebound_short": clamp_score(rebound.get("setup_score", 0)) if rebound.get("status") == "conditional" else 0.0,
+        "right_breakdown_short": clamp_score(50.0 - 35.0 * final_score) if levels.get("status") == "conditional" else 0.0,
     }
-    best = max(scores.values()) if scores else 0.0
-    no_trade_score = max(15.0, min(
-        70.0,
-        20.0 + 25.0 * (1.0 - available_weight) + 15.0 * conflict
-        + (15.0 if best < 55.0 else 0.0)
-    ))
-    raw = {**scores, "no_trade": no_trade_score}
-    total = sum(raw.values())
-    weights = {key: round(value / total * 100.0, 1) for key, value in raw.items()}
-    # Put rounding remainder into no_trade so the five displayed values sum exactly.
-    weights["no_trade"] = round(100.0 - sum(
-        value for key, value in weights.items() if key != "no_trade"
-    ), 1)
+    def split_bucket(bucket_pct, keys):
+        eligible = [key for key in keys if scores[key] > 0]
+        if not eligible or bucket_pct <= 0:
+            return {key: 0.0 for key in keys}
+        total_score = sum(scores[key] for key in eligible)
+        return {key: (bucket_pct * scores[key] / total_score if key in eligible else 0.0) for key in keys}
+    long_split = split_bucket(directional_weights["long"], ("left_pullback_long", "right_breakout_long"))
+    short_split = split_bucket(directional_weights["short"], ("left_rebound_short", "right_breakdown_short"))
+    weights = {**long_split, **short_split, "no_trade": float(directional_weights["neutral"])}
+    weights = {key: round(value, 1) for key, value in weights.items()}
+    unallocated = max(0.0, directional_weights["long"] - sum(long_split.values())) + max(0.0, directional_weights["short"] - sum(short_split.values()))
+    weights["no_trade"] = round(weights["no_trade"] + unallocated, 1)
+    weights["no_trade"] = round(100.0 - sum(value for key, value in weights.items() if key != "no_trade"), 1)
     return scores, weights
-
 
 def analyze_symbol(item):
     evidence = {}
@@ -483,7 +475,7 @@ def analyze_symbol(item):
     weights["neutral"] = round(100.0 - weights["long"] - weights["short"], 1)
     levels = _levels(item)
     strategy_scores, strategy_weights = _strategy_opportunity_weights(
-        levels, final_score, available_weight, conflict
+        levels, weights, final_score, available_weight, conflict
     )
     levels["strategy_scores"] = strategy_scores
     levels["strategy_weights_pct"] = strategy_weights
@@ -501,6 +493,15 @@ def analyze_symbol(item):
     return {
         "weights_pct": weights,
         "strategy_weights_pct": strategy_weights,
+        "strategy_weight_reconciliation": {
+            "long_strategy_total_pct": round(strategy_weights["left_pullback_long"] + strategy_weights["right_breakout_long"], 1),
+            "directional_long_pct": weights["long"],
+            "short_strategy_total_pct": round(strategy_weights["left_rebound_short"] + strategy_weights["right_breakdown_short"], 1),
+            "directional_short_pct": weights["short"],
+            "no_trade_pct": strategy_weights["no_trade"],
+            "directional_neutral_pct": weights["neutral"],
+            "rule": "Same-direction strategies split their directional bucket; unavailable buckets transfer to no_trade."
+        },
         "evidence_score": round(final_score, 4),
         "direction_model": "balanced_categories_v1",
         "category_scores": {k: (round(v, 4) if v is not None else None) for k, v in category_scores.items()},
