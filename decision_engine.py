@@ -333,12 +333,12 @@ def _left_side_setup(side, spot, atr, swing_high, swing_low, ema20, ema50, item)
     """Structural left-side planner. EMA20/50 are scoring inputs, never vetoes."""
     short = side == "short"
     level = swing_high if short else swing_low
-    if not _finite(level) or (level <= spot + .25*atr if short else level >= spot - .25*atr):
-        return {"status":"unavailable","reason":("缺少高于现价至少0.25 ATR的有效结构压力/前高" if short else "缺少低于现价至少0.25 ATR的有效结构支撑/前低")+"，不能建立左侧预埋"}
+    if not _finite(level) or (level <= spot + 1.25*atr if short else level >= spot - 1.25*atr):
+        return {"status":"unavailable","reason":("缺少高于现价至少1.25 ATR的有效结构压力/前高" if short else "缺少低于现价至少1.25 ATR的有效结构支撑/前低")+"，不能建立左侧预埋"}
     distance = (level-spot)/atr if short else (spot-level)/atr
     if distance > 8:
         return {"status":"unavailable","reason":"有效结构位距离现价超过8 ATR，预埋距离过远"}
-    lo, hi = level-.15*atr, level+.15*atr
+    lo, hi = level-.20*atr, level+.20*atr
     if (lo <= spot if short else hi >= spot):
         return {"status":"unavailable","reason":"结构区域与现价重叠，缺少安全预埋空间"}
     stop = level+(.8*atr if short else -.8*atr)

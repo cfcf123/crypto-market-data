@@ -85,6 +85,33 @@ class DecisionEngineTests(unittest.TestCase):
         self.assertGreater(levels["rebound_short"]["stop_loss"], levels["rebound_short"]["entry_zone"][1])
         self.assertIn("EMA20/EMA50仅参与评分", levels["rebound_short"]["structure_basis"])
 
+    def test_left_side_requires_at_least_1_25_atr_separation_and_keeps_tp1_rr(self):
+        item = make_item("bull")
+        metrics = item["timeframes"]["4h"]["indicators"]
+        metrics = dict(metrics)
+        # 1.0 ATR away is deliberately too close for a left-side limit setup.
+        metrics["swing_low_20"] = 98.0
+        metrics["swing_high_20"] = 102.0
+        item["timeframes"]["4h"]["indicators"] = metrics
+        near = analyze_symbol(item)["levels"]
+        self.assertEqual(near["pullback_long"]["status"], "unavailable")
+        self.assertEqual(near["rebound_short"]["status"], "unavailable")
+
+        # At 1.25 ATR, the ±0.20 ATR zone still clears the worst-fill TP1 >= 1R gate.
+        metrics["swing_low_20"] = 97.5
+        metrics["swing_high_20"] = 102.5
+        item["timeframes"]["4h"]["indicators"] = metrics
+        valid = analyze_symbol(item)["levels"]
+        for key in ("pullback_long", "rebound_short"):
+            setup = valid[key]
+            self.assertEqual(setup["status"], "conditional")
+            self.assertTrue(setup["priority_eligible"])
+            self.assertGreaterEqual(setup["risk_reward"]["worst_fill_tp1_r"], 1.0)
+        self.assertAlmostEqual(valid["pullback_long"]["entry_zone"][1] -
+                               valid["pullback_long"]["entry_zone"][0], 0.8)
+        self.assertAlmostEqual(valid["rebound_short"]["entry_zone"][1] -
+                               valid["rebound_short"]["entry_zone"][0], 0.8)
+
     def test_left_side_requires_real_structure_and_rejects_missing_levels(self):
         item=make_item("bear")
         item["timeframes"]["4h"]["indicators"]=dict(item["timeframes"]["4h"]["indicators"])

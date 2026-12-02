@@ -142,3 +142,23 @@ The user explicitly requires that market data collection must NOT run every 10 m
 8. Report two separate outputs: (a) directional weights long/short/neutral and (b) five strategy opportunity weights. Directional weights are evidence allocations, not win probabilities; strategy weights are not win probabilities, position sizing, or capital allocation.
 9. Do not impose an arbitrary fixed ceiling/floor on long or short percentages. Strong counter-trend rebounds must be allowed to change the result; confirmed breakdown/rejection evidence may restore bearish weight.
 10. Treat the new parameters as a transparent initial model, not a statistically optimized or backtested probability model. Preserve category scores, weights, coverage and conflict in output so future reports can be audited and recalibrated.
+
+
+## 宏观经济日历与事件风险闸门（MACRO-EVENT-GATE-V1，永久固定）
+1. 每次 Task A 手动执行时，除最近7天新闻外，必须独立核验“过去24小时已公布 + 未来24小时待公布”的经济日历；不得用新闻RSS代替经济日历。
+2. 必查美国 ADP 就业报告（俗称小非农）、美国官方非农/NFP与失业率、CPI、核心CPI、PCE/核心PCE、FOMC利率决议/会议纪要及美联储主席/票委重要讲话；并关注ISM、JOLTS、GDP等可能改变利率预期的高影响数据。对BTC/ETH重点评估美元指数、美债收益率、流动性与风险偏好传导；对NVDA另评估纳指/美股盘前盘后和半导体板块传导。
+3. 优先查官方发布日历/公告（ADP、BLS、BEA、Federal Reserve）；用可信经济日历交叉核对当地发布时间、市场共识、前值及修正值。所有时间统一换算为马来西亚时间（MYT，UTC+8），明确标注时区。来源或实际发布时间无法确认时，标记“日历未核实”，不得猜测。
+4. 每个事件记录：事件名称、公布时间（MYT）、重要性、市场预期、前值/修正值、实际值（仅公布后）、来源链接、距当前时间及影响标的。预期值不是实际值；未公布数据不得预先写入方向判断。
+5. 事件风险窗口：FOMC利率决议/声明/记者会，以及CPI、PCE、官方NFP等最高影响事件，公布前3小时至公布后至少1小时列为高风险窗口；ADP、ISM、JOLTS、GDP及其他高影响美国数据，公布前2小时至公布后至少30分钟列为高风险窗口。若多项事件重叠，采用更长窗口。
+6. 高风险窗口内，保留四类挂单策略的独立质量评分与相对权重供比较，但即时执行状态必须标记“宏观事件暂停”；不得建议在数据公布前新挂普通左侧限价单，也不得在右侧确认条件尚未满足时预先成交。已有订单应提示用户自行评估撤单/减风险，不代用户操作。
+7. 事件公布后，先核实实际值、共识、前值修正和首轮市场反应；至少等待15分钟，并等待一根完整的1小时闭合K线后，重新检查美元/美债收益率、BTC/ETH/NVDA价格结构与波动，再恢复可执行建议。若价格剧烈跳动、点差/基差异常或结构尚未稳定，继续暂停。
+8. 数据结果的解释须分层：明显高于预期、明显低于预期、符合预期；ADP不得等同官方NFP，也不得仅凭单项ADP推断官方非农。极弱数据可能同时引发降息预期与衰退担忧，禁止机械映射为单向利好/利空。
+9. 若结构化经济日历来源不可用，必须明确披露未能核验的事件与时间；在重要事件风险无法排除时，降低信号等级并暂停左侧预埋执行，不得假称已完成日历检查。
+10. 宏观事件只影响风险等级、执行许可和信号置信度，不直接篡改技术指标或凭预期改写入场点位；事件前后必须重新计算/核对四类策略。邮件与聊天报告必须展示相同的事件日历与暂停状态。
+
+## 左侧预埋距离升级（LEFT-ENTRY-DISTANCE-V2，永久固定）
+1. 左侧回调多与反弹空必须分别基于本币种有效前低/前高结构计算，不得直接把现价上下平移成虚构挂单价。
+2. 结构位与现价的最小间距从0.25 ATR提高至1.25 ATR；不足1.25 ATR时，该左侧策略标记“不可用/距离不足”，权重按现有规则处理，不得把近价挂单包装成左侧机会。
+3. 入场区间由结构位±0.15 ATR调整为结构位±0.20 ATR；止损仍置于结构失效位之外，必须重新计算整个入场区间最差成交价的TP1风险收益比。TP1最差成交R低于1.0时，不得列为优先候选。
+4. 1.25 ATR是最小间距，不是要求每次都必须产生左侧单；若有效结构距离更远，可按原有8 ATR上限和风险收益约束评估。若因此没有合格左侧机会，应如实标记不可用，不得降低门槛凑单。
+5. 此项只调整左侧入场距离/区间，不改右侧突破与跌破确认逻辑，不改数据采集源、基差保护、止损框架、四策略独立权重或用户手动触发机制。
