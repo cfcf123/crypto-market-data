@@ -1,8 +1,8 @@
-request_id=taskA-20261202-2058-MYT
-requested_at_local=2026-12-02T20:58:00+08:00
-requested_at_utc=2026-12-02T12:58:00Z
+request_id=taskA-20261202-2138-MYT
+requested_at_local=2026-12-02T21:38:43+08:00
+requested_at_utc=2026-12-02T13:38:43Z
 trigger=user-explicit-manual-run-taskA
-execution_id=taskA-20261202-2058
+execution_id=taskA-20261202-2138
 collection_policy=push-only-fresh-run-no-reuse
 closed_candles_only=true
 symbols=BTCUSDT,ETHUSDT,NVDAUSDT
@@ -19,3 +19,7 @@ strategy_weight_policy=ORDER-STRATEGY-WEIGHTS-V2-four-strategies-only-no-wait-we
 instant_execution_state=separate-from-order-strategy-weights
 email=send_full_report_to_cao2026feng@outlook.com
 manual_chatgpt_connector_priority=BTC_ETH_Binance_ChatGPT_connector_preferred_live_inputs
+
+macro_event_gate=MACRO-EVENT-GATE-V1-check-past24h-and-next24h-official-calendar-consensus-actual-MYT
+macro_event_pause=FOMC_CPI_PCE_NFP_minus3h_plus1h;ADP_ISM_JOLTS_GDP_minus2h_plus30m;post_event_wait_15m_plus_one_closed_1h_candle
+left_entry_distance=LEFT-ENTRY-DISTANCE-V2-minimum-1.25-ATR-entry-zone-plus-minus-0.20-ATR
