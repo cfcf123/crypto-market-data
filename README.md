@@ -44,3 +44,25 @@ Requires Python 3.10+ and no third-party packages: `python collector.py`
 ### NVDAUSDT price-source policy
 
 NVDAUSDT reference price uses a perpetual-contract ticker, not NVIDIA stock spot. Binance USD-M is tried first; if unavailable, the collector falls back to OKX USDT Swap and then Bybit Linear perpetual tickers. The source, contract instrument, quote type, and retrieval timestamp are retained. Equity spot quotes (e.g. Yahoo Finance/Nasdaq) may be used for separate stock-market context and cross-checks, but must never be substituted as an NVDAUSDT perpetual execution price. BTCUSDT and ETHUSDT continue to require Binance Spot as their primary reference price.
+
+## Task A — Binance ChatGPT connector priority for BTC/ETH (manual ChatGPT execution)
+
+This policy applies when Task A is explicitly executed inside ChatGPT and the Binance ChatGPT connector/tools are available. It does not claim that GitHub Actions can invoke a ChatGPT connector.
+
+### Source priority
+1. **BTCUSDT / ETHUSDT spot reference price:** query Binance Spot through the Binance ChatGPT connector first. Keep Binance Spot as the authoritative reference whenever a valid, fresh Binance result is returned. Do not let a derivatives quote replace the spot reference.
+2. **Futures candles:** query Binance USD-M Futures klines through the connector first for each required timeframe (1d, 12h, 4h, 1h, 15m, 5m, 1m); use closed candles only. Keep all timeframes for a symbol on one exchange. Do not combine Binance and fallback-exchange candles into one indicator series.
+3. **Funding rate:** query Binance USD-M Futures funding data through the connector first. Preserve the funding timestamp and interval; do not treat a historical funding record as the current rate.
+4. **Open interest:** query Binance USD-M Futures open-interest statistics through the connector first for time-series interpretation; current open interest may be shown as a snapshot only and must not be interpreted directionally by itself.
+5. **Long/short positioning:** query Binance USD-M Futures global long/short account ratio through the connector first. Label it explicitly as the global-account ratio; do not conflate it with top-trader accounts or top-trader positions.
+
+### Freshness, fallback and disclosure
+- Apply the existing hard freshness gate to every data item independently: no item older than 600 seconds may be used as live evidence. Validate each returned timestamp; missing timestamps or unverifiable freshness means that item is unavailable for live analysis.
+- Record source as `Binance ChatGPT connector` only when the connector was actually called and returned that item. A Binance public API request made by the GitHub collector is **not** a ChatGPT connector call and must be labeled separately.
+- If a connector query fails, is unavailable, lacks a timestamp, or fails freshness/quality validation, fall back item-by-item to the existing collector source hierarchy and label the actual exchange/API source. Existing Binance API → Bybit → OKX fallback behavior and all quality gates remain in force.
+- Do not silently substitute spot data for futures data, or futures data for the spot reference price. Report any unavailable field and its actual fallback source.
+- Use connector data as the preferred live input for manual ChatGPT analysis, while using the freshly generated GitHub artifact as the independent collection/quality cross-check. If material discrepancies exceed existing source-consistency thresholds, freeze affected trade levels and explain the discrepancy rather than averaging incompatible feeds.
+
+### Automation boundary
+GitHub Actions scheduled/manual workflows cannot directly call the Binance ChatGPT connector. Automated runs therefore continue to use the repository collector and its existing exchange API priority/fallback chain. This documentation change does not alter collector code, credentials, schedules, freshness limits, strategy logic, or NVDAUSDT source policy.
+
