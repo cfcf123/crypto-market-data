@@ -106,7 +106,7 @@ class DecisionEngineTests(unittest.TestCase):
             setup = valid[key]
             self.assertEqual(setup["status"], "conditional")
             self.assertTrue(setup["priority_eligible"])
-            self.assertGreaterEqual(setup["risk_reward"]["worst_fill_tp1_r"], 1.0)
+            self.assertGreaterEqual(setup["risk_reward"]["tp1_r_min"], 1.0)
         self.assertAlmostEqual(valid["pullback_long"]["entry_zone"][1] -
                                valid["pullback_long"]["entry_zone"][0], 0.8)
         self.assertAlmostEqual(valid["rebound_short"]["entry_zone"][1] -
