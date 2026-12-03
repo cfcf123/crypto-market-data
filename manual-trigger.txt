@@ -1,8 +1,8 @@
-request_id=taskA-config-20261203-1346-SGT
-requested_at_local=2026-12-03T13:46:53+08:00
-requested_at_utc=2026-12-03T05:46:53Z
-trigger=user-explicit-taskA-strategy-config-update
-execution_id=taskA-config-20261203-1346
+request_id=taskA-20261203-1348-SGT
+requested_at_local=2026-12-03T13:48:00+08:00
+requested_at_utc=2026-12-03T05:48:00Z
+trigger=user-explicit-manual-run-taskA
+execution_id=taskA-20261203-1348
 collection_policy=push-only-fresh-run-no-reuse
 closed_candles_only=true
 symbols=BTCUSDT,ETHUSDT,NVDAUSDT
