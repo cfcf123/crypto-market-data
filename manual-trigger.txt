@@ -1,8 +1,8 @@
-request_id=taskA-20261207-1600-SGT
-requested_at_local=2026-12-07T16:00:00+08:00
-requested_at_utc=2026-12-07T08:00:00Z
+request_id=taskA-20261208-0838-SGT
+requested_at_local=2026-12-08T08:38:00+08:00
+requested_at_utc=2026-12-08T00:38:00Z
 trigger=user-explicit-manual-run-taskA
-execution_id=taskA-20261207-1600
+execution_id=taskA-20261208-0838
 collection_policy=push-only-fresh-run-no-reuse
 closed_candles_only=true
 symbols=BTCUSDT,ETHUSDT,NVDAUSDT
@@ -19,11 +19,9 @@ strategy_weight_policy=ORDER-STRATEGY-WEIGHTS-V2-four-strategies-only-no-wait-we
 instant_execution_state=separate-from-order-strategy-weights
 email=send_full_report_to_cao2026feng@outlook.com
 manual_chatgpt_connector_priority=BTC_ETH_Binance_ChatGPT_connector_preferred_live_inputs
-
 macro_event_gate=MACRO-EVENT-ALERT-V2-check-next24h-official-calendar-consensus-previous-SGT
 macro_event_pause=warn_future24h;keep_safe_scored_levels;post_event_0to5m_observe;after5m_normal_rules_no_macro_pause
 left_entry_distance=LEFT-ENTRY-DISTANCE-V2-minimum-1.25-ATR-entry-zone-plus-minus-0.20-ATR
-
 auxiliary_scalp_strategies=ultra_short_rebound_long;ultra_short_rebound_short
 auxiliary_scalp_timeframes=15m,5m,1m
 auxiliary_scalp_signal_basis=closed_candles_only_short_term_market_structure_support_resistance_volume_momentum_rsi
