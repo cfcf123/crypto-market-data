@@ -1,8 +1,8 @@
-request_id=taskA-20261208-0838-SGT
-requested_at_local=2026-12-08T08:38:00+08:00
-requested_at_utc=2026-12-08T00:38:00Z
+request_id=taskA-20261214-1304-SGT
+requested_at_local=2026-12-14T13:04:00+08:00
+requested_at_utc=2026-12-14T05:04:00Z
 trigger=user-explicit-manual-run-taskA
-execution_id=taskA-20261208-0838
+execution_id=taskA-20261214-1304
 collection_policy=push-only-fresh-run-no-reuse
 closed_candles_only=true
 symbols=BTCUSDT,ETHUSDT,NVDAUSDT
